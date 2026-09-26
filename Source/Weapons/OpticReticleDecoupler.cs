@@ -9,7 +9,7 @@ namespace TarkovVR.Source.Weapons
     // that shrinking the camera's OWN target keeps grass correct, but pointing it at a separate RT froze/blued
     // it, because GPUI's motion-vector MRT is tied to the registered target).
     //
-    // So: the optic camera still renders into its own RenderTexture_0 (GClass3687), just shrunk in place to
+    // So: the optic camera still renders into its own RenderTexture_0 (EFT.CameraControl.OpticCameraManager), just shrunk in place to
     // opticRenderResolution (cheap, grass-safe). For the LENS we keep a separate FULL-res lensTex: each frame,
     // in a CommandBuffer at AfterEverything (after scene + grass + post FX are composited into the camera
     // target), we upscale the camera target into lensTex and draw the reticle into it sharp. WeaponPatches then
@@ -72,7 +72,7 @@ namespace TarkovVR.Source.Weapons
             {
                 Material mat = null;
                 float scale = 0.1f;
-                OpticSight sight = CameraClass.Instance?.OpticCameraManager?.CurrentOpticSight;
+                OpticSight sight = EFT.CameraControl.CameraManager.Instance?.OpticCameraManager?.CurrentOpticSight;
                 if (sight != null && sight.ScopeData != null && sight.ScopeData.Reticle != null)
                 {
                     mat = sight.ScopeData.Reticle.Material;

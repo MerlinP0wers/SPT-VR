@@ -1,4 +1,4 @@
-﻿using EFT.InputSystem;
+using EFT.InputSystem;
 using System;
 using System.Collections.Generic;
 using System.Linq;

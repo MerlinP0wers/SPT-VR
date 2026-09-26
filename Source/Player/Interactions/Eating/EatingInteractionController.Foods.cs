@@ -1,4 +1,4 @@
-﻿using EFT.InventoryLogic;
+using EFT.InventoryLogic;
 using RootMotion.FinalIK;
 using System;
 using System.Text;

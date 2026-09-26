@@ -1,4 +1,4 @@
-﻿using EFT.InventoryLogic;
+using EFT.InventoryLogic;
 using EFT.Settings.Graphics;
 using HarmonyLib;
 using System;

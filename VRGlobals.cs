@@ -1,4 +1,4 @@
-﻿using EFT.Settings.Graphics;
+using EFT.Settings.Graphics;
 using EFT.UI;
 using EFT.Visual;
 using HarmonyLib;

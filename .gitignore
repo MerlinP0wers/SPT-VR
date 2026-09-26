@@ -12,3 +12,5 @@ obj/
 /libs/Managed/Assembly-CSharp.dll
 /CLAUDE.md
 /.gitignore
+
+.build/

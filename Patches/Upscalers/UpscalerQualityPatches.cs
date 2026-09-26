@@ -1,4 +1,4 @@
-﻿using EFT.Settings.Graphics;
+using EFT.Settings.Graphics;
 using HarmonyLib;
 using System;
 using System.Collections.Generic;
@@ -16,13 +16,13 @@ namespace TarkovVR.Patches.Upscalers
         //------------------------------------------------------------------------------------------------------------------------------------------------------------
 
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(CameraClass), "SetAntiAliasing")]
-        private static bool UpdateVREyeResolutionForDLSS(CameraClass __instance, EAntialiasingMode quality, EDLSSMode dlssMode, EFSR2Mode fsr2Mode, EFSR3Mode fsr3Mode)
+        [HarmonyPatch(typeof(EFT.CameraControl.CameraManager), "SetAntiAliasing")]
+        private static bool UpdateVREyeResolutionForDLSS(EFT.CameraControl.CameraManager __instance, EAntialiasingMode quality, EDLSSMode dlssMode, EFSR2Mode fsr2Mode, EFSR3Mode fsr3Mode)
         {
             bool dlssOn = dlssMode > EDLSSMode.Off;
             bool fsr2On = fsr2Mode > EFSR2Mode.Off;
             bool fsr3On = fsr3Mode > EFSR3Mode.Off;
-            SSAAImpl ssaaimpl_ = __instance.Ssaaimpl_0;
+            SSAAImpl ssaaimpl_ = __instance._ssaaImpl;
             __instance.SSAA.UseJitter = dlssOn || fsr2On || fsr3On;
             if ((bool)ssaaimpl_)
             {
@@ -33,7 +33,7 @@ namespace TarkovVR.Patches.Upscalers
             {
                 if ((bool)ssaaimpl_)
                 {
-                    ssaaimpl_.DLSSQualityNext = GraphicsSettingsClass.GetDLSSQuality(dlssMode);
+                    ssaaimpl_.DLSSQualityNext = EFT.Settings.Graphics.GraphicsSettingsGroup.GetDLSSQuality(dlssMode);
                     ssaaimpl_.EnableDLSS = true;
                     float num = ssaaimpl_.ComputeOptimalResamplingFactor(__instance.SSAA.GetOutputWidth(), __instance.SSAA.GetOutputHeight(), ssaaimpl_.DLSSQualityNext);
                     __instance.SSAA.Switch(num);
@@ -113,8 +113,8 @@ namespace TarkovVR.Patches.Upscalers
             bool dlssOn = dlssMode > EDLSSMode.Off;
             bool fsr2On = fsr2Mode > EFSR2Mode.Off;
             bool fsr3On = fsr3Mode > EFSR3Mode.Off;
-            SSAAImpl ssaaimpl_ = __instance.CameraClass.Ssaaimpl_0;
-            __instance.CameraClass.SSAA.UseJitter = dlssOn || fsr2On || fsr3On;
+            SSAAImpl ssaaimpl_ = __instance.EFT.CameraControl.CameraManager.Ssaaimpl_0;
+            __instance.EFT.CameraControl.CameraManager.SSAA.UseJitter = dlssOn || fsr2On || fsr3On;
             if (dlssOn)
             {
                 if (VRGlobals.VRCam != null)
@@ -131,7 +131,7 @@ namespace TarkovVR.Patches.Upscalers
 
                 ApplyUpscalerScale(scale, ssaaimpl_, true);
 
-                float num = ssaaimpl_.ComputeOptimalResamplingFactor(__instance.CameraClass.SSAA.GetOutputWidth(), __instance.CameraClass.SSAA.GetOutputHeight(), ssaaimpl_.DLSSQualityNext);
+                float num = ssaaimpl_.ComputeOptimalResamplingFactor(__instance.EFT.CameraControl.CameraManager.SSAA.GetOutputWidth(), __instance.EFT.CameraControl.CameraManager.SSAA.GetOutputHeight(), ssaaimpl_.DLSSQualityNext);
                 Plugin.MyLog.LogWarning($"[VR DLSS] Set eye texture scale to {scale} for mode {dlssMode}");
                 Plugin.MyLog.LogError($"[VR DLSS] DLSS enabled with resampling factor {num} (quality {ssaaimpl_.DLSSQualityNext})");
             }

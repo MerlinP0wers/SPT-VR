@@ -94,7 +94,7 @@ namespace TarkovVR.ModSupport.FIKA
         // FIKA only syncs items the LOCAL player throws (ItemPositionSyncer is created in the
         // ThrowItem patch), and that syncer self-destroys once the item settles. A resting item
         // we grab with the loot pointer has none, so other players don't see it move. These two
-        // helpers reuse FIKA's exact mechanism: SyncHeldLootItem pushes the same LootSyncStruct
+        // helpers reuse FIKA's exact mechanism: SyncHeldLootItem pushes the same EFT.LootSyncPacket
         // the syncer's FixedUpdate sends (receivers apply it via ObservedLootItem.ApplyNetPacket),
         // and ResyncDroppedItem re-creates FIKA's syncer on release so the physics drop syncs
         // natively. Both no-op for items that aren't networked (ObservedLootItem) — e.g. solo.
@@ -105,7 +105,7 @@ namespace TarkovVR.ModSupport.FIKA
             if (item == null || !(item is ObservedLootItem))
                 return;
 
-            LootSyncStruct data = default;
+            EFT.LootSyncPacket data = default;
             data.Id = item.GetNetId();
             data.Position = item.transform.position;
             data.Rotation = item.transform.rotation;
@@ -183,11 +183,11 @@ namespace TarkovVR.ModSupport.FIKA
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(ObservedLootItem), "ApplyNetPacket")]
-        private static bool NeutralizeRemoteHeldLootPhysics(ObservedLootItem __instance, LootSyncStruct packet)
+        private static bool NeutralizeRemoteHeldLootPhysics(ObservedLootItem __instance, EFT.LootSyncPacket packet)
         {
             // Copy to a local so the Harmony analyzer doesn't mistake the struct-field reads
             // for writes to a by-value patch parameter.
-            LootSyncStruct p = packet;
+            EFT.LootSyncPacket p = packet;
             bool incomingHeld = !p.Done
                                 && p.Velocity.sqrMagnitude < 1e-6f
                                 && p.AngularVelocity.sqrMagnitude < 1e-6f;
@@ -324,7 +324,7 @@ namespace TarkovVR.ModSupport.FIKA
 
 
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(TarkovApplication), "method_53")]
+        [HarmonyPatch(typeof(TarkovApplication), "ShowSessionResult")]
         private static bool FixExitRaid(TarkovApplication __instance)
         {
             UIPatches.HideUiScreens();
@@ -455,7 +455,7 @@ namespace TarkovVR.ModSupport.FIKA
 
             if (connectedPeers > 0)
             {
-                NotificationManagerClass.DisplayWarningNotification(GClass2348.Localized("F_Client_HostCannotExtract"));
+                EFT.Communications.NotificationManager.DisplayWarningNotification(EFT.LocalizationExtensions.Localized("F_Client_HostCannotExtract"));
                 __instance._requestQuitGame = false;
                 return false;
             }
@@ -463,7 +463,7 @@ namespace TarkovVR.ModSupport.FIKA
             bool recentDisconnect = fikaServer.TimeSinceLastPeerDisconnected > DateTime.Now.AddSeconds(-5.0);
             if (fikaServer.HasHadPeer && recentDisconnect)
             {
-                NotificationManagerClass.DisplayWarningNotification(GClass2348.Localized("F_Client_Wait5Seconds"));
+                EFT.Communications.NotificationManager.DisplayWarningNotification(EFT.LocalizationExtensions.Localized("F_Client_Wait5Seconds"));
                 __instance._requestQuitGame = false;
                 return false;
             }

@@ -9,9 +9,9 @@ namespace TarkovVR.Patches.Visuals
     // ------------------------------------------------------------------------------------------------
     // Distant trees (Woods etc.) are NOT drawn one-renderer-per-tree at range — EFT batches their
     // Amplify impostor billboards into one DrawMeshInstancedIndirect via EFT.Impostors.ImpostorsRenderer,
-    // and GPU-culls every billboard against a single camera frustum inside Class2098.method_15():
+    // and GPU-culls every billboard against a single camera frustum inside EFT.Impostors.ImpostorsMainCameraContext.UpdateFrustum():
     //
-    //     GeometryUtility.CalculateFrustumPlanes(base.Camera, Plane_0);   // -> _Frustum compute global
+    //     GeometryUtility.CalculateFrustumPlanes(base.Camera, _planes);   // -> _Frustum compute global
     //
     // That call uses the camera's MONO/center (effectively left-eye) projection. In MultiPass stereo
     // the RIGHT eye sees further to the right than that frustum covers, so distant tree impostors get
@@ -24,7 +24,7 @@ namespace TarkovVR.Patches.Visuals
     // horizontally-WIDENED projection so the cull frustum spans both eyes. Only the cull-rejection
     // planes (_Frustum) are touched; _FOVHalfAngle / _LookMatrix / _CamPosition (billboard orientation
     // + size/LOD) are left to vanilla, so the impostors look identical — they just stop being culled
-    // at the eye edge. method_15 is recomputed by the renderer whenever the head moves/rotates, so
+    // at the eye edge. UpdateFrustum is recomputed by the renderer whenever the head moves/rotates, so
     // patching it here covers every recompute path.
     [HarmonyPatch]
     internal class ImpostorCullingPatches
@@ -39,8 +39,8 @@ namespace TarkovVR.Patches.Visuals
         public static float impostorCullVerticalWiden = 1.0f;
 
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(Class2098), "method_15")]
-        private static bool WidenImpostorCullFrustum(Class2098 __instance)
+        [HarmonyPatch(typeof(EFT.Impostors.ImpostorsMainCameraContext), "UpdateFrustum")]
+        private static bool WidenImpostorCullFrustum(EFT.Impostors.ImpostorsMainCameraContext __instance)
         {
             Camera cam = __instance.Camera;
             if (cam == null)
@@ -56,15 +56,15 @@ namespace TarkovVR.Patches.Visuals
                 proj.m11 *= impostorCullVerticalWiden;
 
             Matrix4x4 viewProj = proj * cam.worldToCameraMatrix;
-            GeometryUtility.CalculateFrustumPlanes(viewProj, __instance.Plane_0);
+            GeometryUtility.CalculateFrustumPlanes(viewProj, __instance._planes);
 
             // Pack the 6 planes into the Vector4 array the culling compute shader reads (_Frustum),
-            // exactly like the original method_15.
+            // exactly like the original UpdateFrustum.
             for (int i = 0; i < 6; i++)
             {
-                Plane p = __instance.Plane_0[i];
+                Plane p = __instance._planes[i];
                 Vector3 n = p.normal;
-                __instance.Vector4_0[i] = new Vector4(n.x, n.y, n.z, p.distance);
+                __instance._frustum[i] = new Vector4(n.x, n.y, n.z, p.distance);
             }
             return false;
         }

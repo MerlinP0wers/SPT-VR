@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using Diz.Utils;
+using UnityEngine;
 using Valve.VR;
 using TarkovVR.Source.Player.VRManager;
 using TarkovVR.Patches.UI;
@@ -9,7 +10,7 @@ using EFT.Interactive;
 using System;
 using EFT;
 using static EFT.Player;
-using static InteractionsHandlerClass;
+using static EFT.InventoryLogic.ItemManipulator;
 using TarkovVR.Patches.Core.VR;
 using TarkovVR.Source.Settings;
 using TarkovVR.ModSupport;
@@ -157,12 +158,12 @@ namespace TarkovVR.Source.Player.Interactions
         }
 
         //Used for the backpack - This completely bypasses the pickup animation and puts the loot directly in your bag
-        private void DirectItemTransfer(EFT.Player owner, GInterface424 possibleAction, Item rootItem, IPlayer lootItemLastOwner)
+        private void DirectItemTransfer(EFT.Player owner, EFT.InventoryLogic.IItemOperationResult possibleAction, Item rootItem, IPlayer lootItemLastOwner)
         {
             isItemInitialized = false;
             // Handle magazine check if needed
-            MagazineItemClass magazineItemClass = rootItem as MagazineItemClass;
-            if (magazineItemClass != null && possibleAction is GClass3411 && lootItemLastOwner != null && lootItemLastOwner.ProfileId != owner.ProfileId)
+            EFT.InventoryLogic.Magazine magazineItemClass = rootItem as EFT.InventoryLogic.Magazine;
+            if (magazineItemClass != null && possibleAction is EFT.InventoryLogic.MoveResult && lootItemLastOwner != null && lootItemLastOwner.ProfileId != owner.ProfileId)
             {
                 owner.InventoryController.StrictCheckMagazine(magazineItemClass, false, 0, false, true);
             }
@@ -176,7 +177,7 @@ namespace TarkovVR.Source.Player.Interactions
                 }
 
                 // Handle pickup state cleanup
-                var pickupState = owner.CurrentState as PickupStateClass;
+                var pickupState = owner.CurrentState as EFT.PickUpState;
                 pickupState?.Pickup(false, null);
             });
         }
@@ -197,7 +198,7 @@ namespace TarkovVR.Source.Player.Interactions
         /// FIKA co-op (2026-06-19, traced via decompile): the world LootItem disappears on other
         /// clients via LootItem.RemoveLootItem -> GameWorld.DestroyLoot, fired when the item leaves
         /// its GClass3390 loose-loot address. Native "Take" uses the IDENTICAL
-        /// InventoryController.RunNetworkTransaction this does (GetActionsClass.Class1750), so the
+        /// InventoryController.RunNetworkTransaction this does (EFT.InteractionContextHelper.CG_Class1750), so the
         /// mechanism is the same — the ONLY difference is item STATE. While VR-held, the item is on
         /// the mod's CUSTOM loot-sync path on other clients (LootSyncSmoother + NeutralizeRemoteHeld-
         /// LootPhysics, FIKA's ApplyNetPacket short-circuited); a pickup applied in that state does
@@ -216,7 +217,7 @@ namespace TarkovVR.Source.Player.Interactions
             try
             {
                 var ctrl = VRGlobals.player.InventoryController;
-                GStruct154<GInterface424> probe = InteractionsHandlerClass.QuickFindAppropriatePlace(
+                Diz.LanguageExtensions.OperationResult<EFT.InventoryLogic.IItemOperationResult> probe = EFT.InventoryLogic.ItemManipulator.QuickFindAppropriatePlace(
                     item.Item,
                     ctrl,
                     ctrl.Inventory.Equipment.ToEnumerable(),
@@ -254,11 +255,11 @@ namespace TarkovVR.Source.Player.Interactions
                 yield break;
 
             bool ok = false;
-            GInterface424 action = default;
+            EFT.InventoryLogic.IItemOperationResult action = default;
             try
             {
                 var ctrl = VRGlobals.player.InventoryController;
-                GStruct154<GInterface424> place = InteractionsHandlerClass.QuickFindAppropriatePlace(
+                Diz.LanguageExtensions.OperationResult<EFT.InventoryLogic.IItemOperationResult> place = EFT.InventoryLogic.ItemManipulator.QuickFindAppropriatePlace(
                     item.Item,
                     ctrl,
                     ctrl.Inventory.Equipment.ToEnumerable(),
@@ -280,7 +281,7 @@ namespace TarkovVR.Source.Player.Interactions
         }
 
         /// <summary>
-        /// Native gaze "Take" reroute (UIPatches.RerouteHeldItemTake patches GetActionsClass.smethod_10):
+        /// Native gaze "Take" reroute (UIPatches.RerouteHeldItemTake patches EFT.InteractionContextHelper.smethod_10):
         /// if rootItem is the currently VR-held loot item, stow it through the SAME release-then-pickup
         /// flow the behind-the-back gesture uses (StowHeldItemToInventory) so the equip/removal
         /// replicates in FIKA co-op. The plain native Take runs RunNetworkTransaction while the item is
@@ -377,7 +378,7 @@ namespace TarkovVR.Source.Player.Interactions
                 UpdateHeldItemPosition();
 
             // FIKA co-op: broadcast the held/summoning item's pose so other players see it move
-            // (throttled). Reuses FIKA's own LootSyncStruct path; no-op solo / non-networked item.
+            // (throttled). Reuses FIKA's own EFT.LootSyncPacket path; no-op solo / non-networked item.
             if ((isSummoningLoot || heldItem != null) && InstalledMods.FIKAInstalled
                 && HeldItemAlive() && Time.time - lastLootSyncTime >= lootSyncInterval)
             {
@@ -753,11 +754,11 @@ namespace TarkovVR.Source.Player.Interactions
             if (leftHandState.lootableContainer != null)
             {
                 var container = leftHandState.lootableContainer;
-                VRGlobals.player.vmethod_1(container, new InteractionResult(EInteractionType.Open));
+                VRGlobals.player.ExecuteInteraction(container, new InteractionResult(EInteractionType.Open));
                 float initialDistance = Vector3.Distance(VRGlobals.player.Transform.position, container.transform.position);
                 VRGlobals.player.SetCallbackForInteraction(delegate (Action callback)
                 {
-                    GetActionsClass.smethod_22(PlayerOwner, callback, container, initialDistance);
+                    EFT.InteractionContextHelper.OnContainerOpen(PlayerOwner, callback, container, initialDistance);
                 });
                 VRGlobals.player.StartBehaviourTimer(EFTHardSettings.Instance.DelayToOpenContainer, delegate
                 {
@@ -767,7 +768,7 @@ namespace TarkovVR.Source.Player.Interactions
             else if (leftHandState.door != null)
             {
                 var door = leftHandState.door;
-                GetActionsClass.Class1757 doorInteractionClass = new GetActionsClass.Class1757();
+                EFT.InteractionContextHelper.CG_GetAvailableActions15 doorInteractionClass = new EFT.InteractionContextHelper.CG_GetAvailableActions15();
                 doorInteractionClass.door = door;
                 doorInteractionClass.owner = PlayerOwner;
 
@@ -900,7 +901,7 @@ namespace TarkovVR.Source.Player.Interactions
             const float baseHandsCapacity = 150f;
             try
             {
-                if (VRGlobals.player?.Physical is not PlayerPhysicalClass physical) 
+                if (VRGlobals.player?.Physical is not Physical physical)
                     return;
 
                 if (physical.HandsStamina.Current <= 0f)
@@ -909,7 +910,7 @@ namespace TarkovVR.Source.Player.Interactions
                     return;
                 }
 
-                float itemWeight = heldItem.item_0.TotalWeight;
+                float itemWeight = heldItem._item.TotalWeight;
                 float drainPerSec = baseHandsCapacity * 0.0004f * Mathf.Pow(itemWeight, 1.20f);
                 physical.ConsumeAsMelee(drainPerSec * Time.deltaTime);
             }
@@ -928,7 +929,7 @@ namespace TarkovVR.Source.Player.Interactions
         /// </summary>
         private bool HeldItemAlive()
         {
-            return heldItem != null && heldItem.Item != null && heldItem.item_0 != null;
+            return heldItem != null && heldItem.Item != null && heldItem._item != null;
         }
 
         /// <summary>
@@ -1005,7 +1006,7 @@ namespace TarkovVR.Source.Player.Interactions
 
             try
             {
-                if (VRGlobals.player?.Physical is not PlayerPhysicalClass physical)
+                if (VRGlobals.player?.Physical is not Physical physical)
                     return;
 
                 // Get controller velocity at release
@@ -1018,7 +1019,7 @@ namespace TarkovVR.Source.Player.Interactions
                 if (speed < throwVelocityThreshold)
                     return;
 
-                float itemWeight = item.item_0.TotalWeight;
+                float itemWeight = item._item.TotalWeight;
                 float speedFactor = Mathf.Clamp01((speed - throwVelocityThreshold) / 3f);
                 const float throwA = 1.340f;
                 const float throwP = 0.90f;
@@ -1189,7 +1190,7 @@ namespace TarkovVR.Source.Player.Interactions
             cachedRigidbody.isKinematic = true;
             cachedRigidbody.detectCollisions = true;
             cachedRigidbody.useGravity = false;
-            cachedRigidbody.mass = heldItem.item_0.TotalWeight;
+            cachedRigidbody.mass = heldItem._item.TotalWeight;
 
             cachedGrabOffset = cachedHand.InverseTransformPoint(heldItem.transform.position);
             cachedGrabRotation = Quaternion.Inverse(cachedHand.rotation) * heldItem.transform.rotation;

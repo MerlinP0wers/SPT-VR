@@ -1,4 +1,4 @@
-﻿using EFT.InventoryLogic;
+using EFT.InventoryLogic;
 using RootMotion.FinalIK;
 using System;
 using System.Text;
@@ -436,7 +436,7 @@ namespace TarkovVR.Source.Player.Interactions
         {
             if (soundPlayer == null || string.IsNullOrEmpty(name)) return;
             playingManualSound = true;
-            try { soundPlayer.OnSound(name); }
+            try { soundPlayer.SoundEventHandler(name); }
             catch (Exception ex) { Plugin.MyLog.LogError($"[ManualEat] PlaySound('{name}') error: {ex}"); }
             finally { playingManualSound = false; }
         }

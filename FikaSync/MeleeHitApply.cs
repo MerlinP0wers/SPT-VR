@@ -8,7 +8,7 @@ namespace SptVrFikaSync
     // Replays a remote VR-melee SURFACE hit so this client spawns the same sparks/decal/impact sound
     // AND breaks the same destructible (glass). The custom VR melee runs its collider only on the
     // swinger, so observers never reproduce the hit; this carries the hit point/normal/swing-dir, we
-    // re-find the SAME world surface collider on THIS client, rebuild a melee DamageInfoStruct and call
+    // re-find the SAME world surface collider on THIS client, rebuild a melee DamageInfo and call
     // GameWorld.HackShot -- which on a FIKA client/host (a ClientGameWorld) runs BOTH
     // BallisticCollider.ApplyHit (-> the collider's OnHitAction, i.e. the destructible/glass-break
     // handler) AND EffectsCommutator.PlayKnifeHitEffect (-> Effects.Emit(isKnife:true), the
@@ -58,7 +58,7 @@ namespace SptVrFikaSync
                 return;
             }
 
-            DamageInfoStruct di = default;
+            DamageInfo di = default;
             di.DamageType = EDamageType.Melee;
             di.Damage = p.Damage;
             di.ArmorDamage = 1f;

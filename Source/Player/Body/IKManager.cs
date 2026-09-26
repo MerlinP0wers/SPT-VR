@@ -1,4 +1,4 @@
-﻿using EFT;
+using EFT;
 using RootMotion.FinalIK;
 using System.Threading;
 using TarkovVR.Patches.UI;

@@ -19,7 +19,7 @@ namespace SptVrFikaSync
     //
     // On release we un-freeze the ragdoll and hand it to a velocity-based settle manager that keeps it
     // active until it lands + rests, then freezes it kinematic — the deterministic "drop -> timer ->
-    // freeze" the local owner also does. RagdollClass.Func_0 (the settle predicate) is gated to NeverFreeze
+    // freeze" the local owner also does. EFT.Interactive.CorpseRagdoll._checkCorpseIsStill (the settle predicate) is gated to NeverFreeze
     // while held so EFT's own coroutine can't freeze it out from under us, restored when WE freeze it.
     //
     // RenderSmoothing runs per FRAME (LateUpdate); the settle manager runs per physics step (FixedUpdate).
@@ -27,7 +27,7 @@ namespace SptVrFikaSync
     // datagram (its weapon/shot packets), so we also guard the Unity calls defensively.
     internal static class BodyDragApply
     {
-        // Gates for RagdollClass.Func_0 (the settle predicate (allAsleep, timePassed) -> shouldFreeze).
+        // Gates for EFT.Interactive.CorpseRagdoll._checkCorpseIsStill (the settle predicate (allAsleep, timePassed) -> shouldFreeze).
         private static readonly Func<bool, float, bool> NeverFreeze = (a, t) => false;
         private static readonly Func<bool, float, bool> AlwaysFreeze = (a, t) => true;
 
@@ -36,12 +36,12 @@ namespace SptVrFikaSync
         private sealed class RemoteDrag
         {
             public ObservedCorpse corpse;
-            public RagdollClass ragdoll;
+            public EFT.Interactive.CorpseRagdoll ragdoll;
             public Vector3[] targetPos;
             public Quaternion[] targetRot;
             public Vector3[] dispPos;
             public Quaternion[] dispRot;
-            public GStruct138[] applyBuf; // reused each frame to avoid per-frame allocation
+            public JsonType.TransformSync[] applyBuf; // reused each frame to avoid per-frame allocation
             public float lastPacketTime;  // for the stale-timeout safety net (dragger dropped mid-drag)
         }
         private static readonly Dictionary<int, RemoteDrag> dragging = new Dictionary<int, RemoteDrag>();
@@ -51,7 +51,7 @@ namespace SptVrFikaSync
         private sealed class Settling
         {
             public ObservedCorpse corpse;
-            public RagdollClass ragdoll;
+            public EFT.Interactive.CorpseRagdoll ragdoll;
             public float restTimer;   // accumulated time below bodyLandedSpeed (resets if disturbed)
             public float releaseTime; // for the reorder guard + the hard freeze fallback
         }
@@ -110,7 +110,7 @@ namespace SptVrFikaSync
             }
 
             int n = packet.BoneCount;
-            RigidbodySpawner[] bones = corpse.Ragdoll.RigidbodySpawner_0;
+            RigidbodySpawner[] bones = corpse.Ragdoll._rigidbodySpawners;
             // Guard: a bone-count mismatch makes Corpse.ApplyTransformSync call Kill() on the body.
             if (bones == null || bones.Length != n || packet.Positions == null || packet.Rotations == null)
                 return;
@@ -152,8 +152,8 @@ namespace SptVrFikaSync
 
                 // Freeze the ragdoll kinematic + snap to this pose, and seed the smoothing (displayed =
                 // target = this pose, so no jump on the first frame).
-                corpse.Ragdoll.Bool_0 = true;        // keepRigidbody: never tear down while held
-                corpse.Ragdoll.Func_0 = NeverFreeze; // stop EFT's settle coroutine freezing it while held
+                corpse.Ragdoll._keepRigidbody = true;        // keepRigidbody: never tear down while held
+                corpse.Ragdoll._checkCorpseIsStill = NeverFreeze; // stop EFT's settle coroutine freezing it while held
                 d = new RemoteDrag
                 {
                     corpse = corpse,
@@ -162,7 +162,7 @@ namespace SptVrFikaSync
                     targetRot = (Quaternion[])packet.Rotations.Clone(),
                     dispPos = (Vector3[])packet.Positions.Clone(),
                     dispRot = (Quaternion[])packet.Rotations.Clone(),
-                    applyBuf = new GStruct138[n],
+                    applyBuf = new JsonType.TransformSync[n],
                     lastPacketTime = Time.time,
                 };
                 dragging[packet.CorpseId] = d;
@@ -197,8 +197,8 @@ namespace SptVrFikaSync
             foreach (var kv in dragging)
             {
                 RemoteDrag d = kv.Value;
-                if (d.corpse == null || d.ragdoll == null || d.ragdoll.RigidbodySpawner_0 == null
-                    || d.ragdoll.RigidbodySpawner_0.Length != d.dispPos.Length)
+                if (d.corpse == null || d.ragdoll == null || d.ragdoll._rigidbodySpawners == null
+                    || d.ragdoll._rigidbodySpawners.Length != d.dispPos.Length)
                 {
                     (dead ?? (dead = new List<int>())).Add(kv.Key);
                     continue;
@@ -236,7 +236,7 @@ namespace SptVrFikaSync
             SettleReleasedBodies();
         }
 
-        private static GStruct138[] BuildSyncs(GStruct138[] buf, Vector3[] pos, Quaternion[] rot)
+        private static JsonType.TransformSync[] BuildSyncs(JsonType.TransformSync[] buf, Vector3[] pos, Quaternion[] rot)
         {
             for (int i = 0; i < buf.Length; i++)
             {
@@ -256,7 +256,7 @@ namespace SptVrFikaSync
             for (int i = settling.Count - 1; i >= 0; i--)
             {
                 Settling s = settling[i];
-                RigidbodySpawner[] bones = (s.ragdoll != null) ? s.ragdoll.RigidbodySpawner_0 : null;
+                RigidbodySpawner[] bones = (s.ragdoll != null) ? s.ragdoll._rigidbodySpawners : null;
                 if (bones == null)
                 {
                     settling.RemoveAt(i);
@@ -303,18 +303,18 @@ namespace SptVrFikaSync
         // Force every bone of the ragdoll back into active physics so the body FALLS on release. The drag
         // froze every bone kinematic via ForceApplyTransformSync -> ForceStopRigidBody, which also
         // UNSUPPORTED every bone (removed it from EFT's GClass745 physics-support system). We MUST
-        // re-SupportRigidbody each bone here, mirroring RagdollClass.Start's order (un-kinematic, gravity,
+        // re-SupportRigidbody each bone here, mirroring EFT.Interactive.CorpseRagdoll.Start's order (un-kinematic, gravity,
         // support, wake) — otherwise the body simulates but its transforms/mesh don't follow and it
         // "freezes in place" on observers while it actually falls on the owner (the original "body doesn't
         // fall when we let go" bug). Safe to support all here: ForceStop unsupported ALL of them, so this
         // can't double-register (unlike the LOCAL owner, which only unsupported the one grabbed bone).
         // Func_0 stays NeverFreeze; the settle manager freezes it on our schedule.
-        private static void ReactivateRagdoll(RagdollClass ragdoll)
+        private static void ReactivateRagdoll(EFT.Interactive.CorpseRagdoll ragdoll)
         {
-            RigidbodySpawner[] bones = ragdoll != null ? ragdoll.RigidbodySpawner_0 : null;
+            RigidbodySpawner[] bones = ragdoll != null ? ragdoll._rigidbodySpawners : null;
             if (bones == null)
                 return;
-            ragdoll.Bool_0 = true; // keep it from tearing down while it settles
+            ragdoll._keepRigidbody = true; // keep it from tearing down while it settles
             for (int i = 0; i < bones.Length; i++)
             {
                 Rigidbody rb = bones[i] != null ? bones[i].Rigidbody : null;
@@ -324,27 +324,27 @@ namespace SptVrFikaSync
                     rb.isKinematic = false;
                 rb.useGravity = true;
                 rb.detectCollisions = true;
-                EFTPhysicsClass.GClass745.SupportRigidbody(rb, 0f);
+                PhysicsExtensions.UpdateController.SupportRigidbody(rb, 0f);
                 rb.WakeUp();
             }
         }
 
         // Freeze a settled body kinematic in place (the efficient "done" state), mirroring EFT's own
-        // RagdollClass.method_1 (unsupport + Discrete + kinematic). Restore Func_0 so any still-spinning
+        // EFT.Interactive.CorpseRagdoll.method_1 (unsupport + Discrete + kinematic). Restore Func_0 so any still-spinning
         // settle coroutine exits next iteration instead of looping forever.
-        private static void Freeze(RagdollClass ragdoll, RigidbodySpawner[] bones)
+        private static void Freeze(EFT.Interactive.CorpseRagdoll ragdoll, RigidbodySpawner[] bones)
         {
             for (int b = 0; b < bones.Length; b++)
             {
                 Rigidbody rb = bones[b] != null ? bones[b].Rigidbody : null;
                 if (rb == null)
                     continue;
-                EFTPhysicsClass.GClass745.UnsupportRigidbody(rb);
+                PhysicsExtensions.UpdateController.UnsupportRigidbody(rb);
                 rb.collisionDetectionMode = CollisionDetectionMode.Discrete;
                 rb.isKinematic = true;
             }
             if (ragdoll != null)
-                ragdoll.Func_0 = AlwaysFreeze;
+                ragdoll._checkCorpseIsStill = AlwaysFreeze;
         }
 
         private static void AddSettling(ObservedCorpse corpse)

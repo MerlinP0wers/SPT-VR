@@ -1,4 +1,4 @@
-﻿using Sirenix.Serialization;
+using Sirenix.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using Valve.VR;
 using TarkovVR.Patches.Misc;
 using TarkovVR.Source.Misc;

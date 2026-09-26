@@ -1,4 +1,4 @@
-﻿using EFT.InventoryLogic;
+using EFT.InventoryLogic;
 using Newtonsoft.Json.Linq;
 //using Open.Nat;
 using Sirenix.Serialization;
@@ -400,7 +400,7 @@ namespace TarkovVR.Source.Player.VRManager
                 // will return a value that can be used to subtract the physical crouch value from and will combine the physical and joystick crouching
                 crouchLevel = Mathf.Clamp((1 - crouchHeightDiff / 0.4f) - crouchLevel, 0, 1);
 
-                VRGlobals.player.MovementContext.PoseLevel_1 = crouchLevel;
+                VRGlobals.player.MovementContext.SmoothedPoseLevel = crouchLevel;
                 /*
                 // Only change GameObject active states when prone state actually changes
                 bool currentProneState = VRGlobals.player.MovementContext.IsInPronePose;
@@ -909,7 +909,7 @@ namespace TarkovVR.Source.Player.VRManager
             {
                 Transform root = VRGlobals.firearmController.WeaponRoot;
                 Vector3 local = root.InverseTransformPoint(VRGlobals.vrPlayer.LeftHand.transform.position);
-                string name = VRGlobals.firearmController.weaponPrefab_0.name.Replace("(Clone)", "");
+                string name = VRGlobals.firearmController._weaponPrefab.name.Replace("(Clone)", "");
                 Plugin.MyLog.LogInfo($"[L-hand override] {{ \"{name}\", new Vector3({local.x:F3}f, {local.y:F3}f, {local.z:F3}f) }},");
             }
             */

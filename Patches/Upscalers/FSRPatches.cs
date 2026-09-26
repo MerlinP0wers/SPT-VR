@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -189,7 +189,7 @@ namespace TarkovVR.Patches.Upscalers
             if (prism != null && prism.useFog && prism.m_Material2 != null)
             {
                 // 1. Setup the fog properties for this frame
-                prism.method_5(prism.m_Material2);
+                prism.SetFogShaderValues(prism.m_Material2);
 
                 // 2. Draw the fog DIRECTLY onto the source texture.
                 // This forces FSR3 to treat the fog as part of the actual geometry.

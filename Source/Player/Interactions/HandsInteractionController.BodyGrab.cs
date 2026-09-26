@@ -34,8 +34,8 @@ namespace TarkovVR.Source.Player.Interactions
     // FIKA downed/revive teammates are draggable too (so you can pull a downed teammate to safety
     // before reviving). They aren't Corpses — FIKA makes a downed teammate a still-live ObservedPlayer
     // wearing a ragdoll on the Deadbody layer with a (Fika-internal) ReviveInteractable component that
-    // holds the RagdollClass. Detection (TryFindBodyBone) handles either owner; the same bone-pin drive
-    // / release / settle machinery works for both since both are the same RagdollClass + bone rigidbodies.
+    // holds the EFT.Interactive.CorpseRagdoll. Detection (TryFindBodyBone) handles either owner; the same bone-pin drive
+    // / release / settle machinery works for both since both are the same EFT.Interactive.CorpseRagdoll + bone rigidbodies.
     // (Co-op sync is currently corpse-only, so a downed teammate's drag is local to the dragger — see
     // enableDownedPlayerDrag.)
     //
@@ -126,9 +126,9 @@ namespace TarkovVR.Source.Player.Interactions
         // as heldItemGrabTime for loose loot.
         public static float bodyGrabTime;
 
-        // Gates for the ragdoll's settle predicate (RagdollClass.Func_0 = (allAsleep, timePassed) ->
+        // Gates for the ragdoll's settle predicate (EFT.Interactive.CorpseRagdoll._checkCorpseIsStill = (allAsleep, timePassed) ->
         // shouldFreeze). EFT's settle coroutine freezes a corpse (-> kinematic, the "static pose") the
-        // first time this returns true. While we hold a body we point Func_0 at NeverFreeze so the game
+        // first time this returns true. While we hold a body we point _checkCorpseIsStill at NeverFreeze so the game
         // can't freeze it out from under us (this is the clean fix for the whole "freezes mid-drag /
         // freezes on release / stays active forever" family of bugs — no per-frame fighting needed).
         // When WE freeze a settled body we point it at AlwaysFreeze so the coroutine exits cleanly
@@ -140,7 +140,7 @@ namespace TarkovVR.Source.Player.Interactions
         private bool isDraggingBody;
         private Rigidbody grabbedBodyRb;
         private Corpse grabbedCorpse;
-        private RagdollClass grabbedRagdoll;
+        private EFT.Interactive.CorpseRagdoll grabbedRagdoll;
         // The FIKA downed/revive teammate we're dragging (their ReviveInteractable component), if this
         // is a downed player rather than a vanilla corpse. grabbedCorpse is null in that case; the
         // ragdoll comes from this component (its _ragdoll). Watched so we release the body if they get
@@ -173,7 +173,7 @@ namespace TarkovVR.Source.Player.Interactions
         // released ragdoll.
         private sealed class ReleasedBody
         {
-            public RagdollClass ragdoll;
+            public EFT.Interactive.CorpseRagdoll ragdoll;
             public float restTimer;   // accumulated time below bodyLandedSpeed (resets if disturbed)
             public float releaseTime; // for the bodyFreezeMaxTime hard fallback
         }
@@ -225,7 +225,7 @@ namespace TarkovVR.Source.Player.Interactions
                 return;
 
             Vector3 palm = PalmOrigin();
-            if (TryFindBodyBone(palm, out RigidbodySpawner bone, out Corpse corpse, out RagdollClass ragdoll, out MonoBehaviour reviveInteractable))
+            if (TryFindBodyBone(palm, out RigidbodySpawner bone, out Corpse corpse, out EFT.Interactive.CorpseRagdoll ragdoll, out MonoBehaviour reviveInteractable))
             {
                 bodyInteractionArmed = true;
                 bodyInteractionCorpse = corpse;
@@ -240,11 +240,11 @@ namespace TarkovVR.Source.Player.Interactions
         // Finds the nearest grabbable ragdoll bone to the palm. The owning body can be either a
         // vanilla dead Corpse OR a FIKA downed/revive teammate (a live ObservedPlayer wearing a
         // ragdoll + ReviveInteractable on the Deadbody layer). Reports the owner (corpse, or the
-        // revive component + its RagdollClass) even when the hand is on a non-bone collider (the
+        // revive component + its EFT.Interactive.CorpseRagdoll) even when the hand is on a non-bone collider (the
         // body's bound collider), so tap-to-loot/arming still work. bone may be null (owner found,
-        // no bone); ragdoll is the RagdollClass to drive when bone is non-null.
+        // no bone); ragdoll is the EFT.Interactive.CorpseRagdoll to drive when bone is non-null.
         private bool TryFindBodyBone(Vector3 palm, out RigidbodySpawner bone, out Corpse corpse,
-            out RagdollClass ragdoll, out MonoBehaviour reviveInteractable)
+            out EFT.Interactive.CorpseRagdoll ragdoll, out MonoBehaviour reviveInteractable)
         {
             bone = null;
             corpse = null;
@@ -260,13 +260,13 @@ namespace TarkovVR.Source.Player.Interactions
 
                 // Who owns this Deadbody collider? A vanilla Corpse, or a FIKA downed teammate. The
                 // downed/revive owner is a Fika.Core type, so it's resolved through the FikaSync bridge
-                // (FindReviveInteractable hands it back as a MonoBehaviour + its EFT RagdollClass) — gated
+                // (FindReviveInteractable hands it back as a MonoBehaviour + its EFT EFT.Interactive.CorpseRagdoll) — gated
                 // on FIKA being present so it's a clean no-op solo AND the main assembly never has to name
                 // a Fika.Core type (which would break loading without FIKA — see the grabbedReviveInteractable
                 // note above).
                 Corpse c = col.GetComponentInParent<Corpse>();
                 MonoBehaviour revive = null;
-                RagdollClass reviveRagdoll = null;
+                EFT.Interactive.CorpseRagdoll reviveRagdoll = null;
                 if (c == null && InstalledMods.FIKAInstalled)
                     revive = FikaFindRevive(col, out reviveRagdoll);
                 if (c == null && revive == null)
@@ -296,7 +296,7 @@ namespace TarkovVR.Source.Player.Interactions
         }
 
         //--- Grab / drive / release --------------------------------------------------
-        private void BeginBodyGrab(RigidbodySpawner bone, Corpse corpse, RagdollClass ragdoll, MonoBehaviour reviveInteractable, Transform hand)
+        private void BeginBodyGrab(RigidbodySpawner bone, Corpse corpse, EFT.Interactive.CorpseRagdoll ragdoll, MonoBehaviour reviveInteractable, Transform hand)
         {
             grabbedCorpse = corpse;
             grabbedRagdoll = ragdoll;
@@ -325,18 +325,18 @@ namespace TarkovVR.Source.Player.Interactions
             // keepRigidbody=false, so once a corpse has settled AND left the camera view its
             // settle coroutine destroys the joints+rigidbodies (one per frame) — which mid-drag
             // killed the drag and made the re-grab fight the in-progress teardown. Setting
-            // keepRigidbody (Ragdoll.Bool_0) = true skips that teardown branch entirely, so a body
+            // keepRigidbody (Ragdoll._keepRigidbody) = true skips that teardown branch entirely, so a body
             // you've grabbed stays draggable regardless of view/time. Left true on release (a
             // dragged body keeping its rigidbodies is desirable + costs ~nothing once it sleeps).
             if (grabbedRagdoll != null)
-                grabbedRagdoll.Bool_0 = true;
+                grabbedRagdoll._keepRigidbody = true;
 
             // Stop EFT's settle coroutine from freezing this body while we hold it. The coroutine only
-            // freezes when Func_0(...) returns true; NeverFreeze keeps the body a live ragdoll for as
+            // freezes when _checkCorpseIsStill(...) returns true; NeverFreeze keeps the body a live ragdoll for as
             // long as we hold it, so we no longer have to fight a freeze every frame. (Restored to a
             // terminating predicate when the release-settle manager finally freezes it.)
             if (grabbedRagdoll != null)
-                grabbedRagdoll.Func_0 = RagdollNeverFreeze;
+                grabbedRagdoll._checkCorpseIsStill = RagdollNeverFreeze;
 
             // Weigh the player down: slow locomotion while a body is held.
             bodyDragMoveSpeedMultiplier = bodyDragSlowsMovement ? bodyDragSpeedMultiplier : 1f;
@@ -351,9 +351,9 @@ namespace TarkovVR.Source.Player.Interactions
             // pull the rest of the body toward. EFT registers every ragdoll bone with its custom
             // physics-support system (GClass745 -> SyncTransformsClass), which sets the body's
             // velocity each step — doing that on a KINEMATIC body spams "Setting velocity of a
-            // kinematic body is not supported". The game's own freeze (RagdollClass.method_1)
+            // kinematic body is not supported". The game's own freeze (EFT.Interactive.CorpseRagdoll.method_1)
             // always UNsupports first, so mirror that before going kinematic.
-            EFTPhysicsClass.GClass745.UnsupportRigidbody(grabbedBodyRb);
+            PhysicsExtensions.UpdateController.UnsupportRigidbody(grabbedBodyRb);
             grabbedBodyRb.isKinematic = true;
             grabbedBodyRb.useGravity = false;
             grabbedBodyRb.detectCollisions = true;
@@ -469,7 +469,7 @@ namespace TarkovVR.Source.Player.Interactions
         //     awake each step (this was the "freeze + stretch after a few seconds" bug).
         private void ThawRagdoll()
         {
-            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll.RigidbodySpawner_0 : null;
+            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll._rigidbodySpawners : null;
             if (bones == null)
                 return;
             for (int i = 0; i < bones.Length; i++)
@@ -494,7 +494,7 @@ namespace TarkovVR.Source.Player.Interactions
         // later interaction (e.g. shooting the corpse)
         private void RestoreRagdollCollision()
         {
-            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll.RigidbodySpawner_0 : null;
+            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll._rigidbodySpawners : null;
             if (bones == null)
                 return;
             for (int i = 0; i < bones.Length; i++)
@@ -525,8 +525,8 @@ namespace TarkovVR.Source.Player.Interactions
 
                 // Re-register the bone with EFT's physics-support system (we unsupported it on
                 // grab); now non-kinematic, it rejoins the ragdoll like its siblings. Mirrors
-                // RagdollClass.Start()'s order (velocity, then SupportRigidbody at Low quality).
-                EFTPhysicsClass.GClass745.SupportRigidbody(grabbedBodyRb, 0f);
+                // EFT.Interactive.CorpseRagdoll.Start()'s order (velocity, then SupportRigidbody at Low quality).
+                PhysicsExtensions.UpdateController.SupportRigidbody(grabbedBodyRb, 0f);
                 grabbedBodyRb.WakeUp();
 
                 SteamVR_Actions._default.Haptic.Execute(0, 0.05f, 1, 0.3f, secondaryInputSource);
@@ -553,7 +553,7 @@ namespace TarkovVR.Source.Player.Interactions
             }
             else if (grabbedRagdoll != null)
             {
-                grabbedRagdoll.Func_0 = (allAsleep, t) => allAsleep;
+                grabbedRagdoll._checkCorpseIsStill = (allAsleep, t) => allAsleep;
             }
 
             if (grabbedIsDownedPlayer && debugDownedRelease)
@@ -565,9 +565,9 @@ namespace TarkovVR.Source.Player.Interactions
 
         // Diagnostic coroutine: dump bone world/local + root each frame after a downed release so we can
         // see whether the bones move themselves or just ride a moving parent/root. Gated by debugDownedRelease.
-        private System.Collections.IEnumerator LogDownedRelease(RagdollClass ragdoll, Transform playerRoot)
+        private System.Collections.IEnumerator LogDownedRelease(EFT.Interactive.CorpseRagdoll ragdoll, Transform playerRoot)
         {
-            RigidbodySpawner[] bones = ragdoll != null ? ragdoll.RigidbodySpawner_0 : null;
+            RigidbodySpawner[] bones = ragdoll != null ? ragdoll._rigidbodySpawners : null;
             Transform bone = (bones != null && bones.Length > 0 && bones[0] != null) ? bones[0].transform : null;
             Rigidbody rb = (bones != null && bones.Length > 0 && bones[0] != null) ? bones[0].Rigidbody : null;
             if (bone == null)
@@ -587,13 +587,13 @@ namespace TarkovVR.Source.Player.Interactions
         }
 
         //--- Release-settle manager --------------------------------------------------
-        private void AddReleasedBody(RagdollClass ragdoll)
+        private void AddReleasedBody(EFT.Interactive.CorpseRagdoll ragdoll)
         {
             RemoveReleasedBody(ragdoll);
             releasedBodies.Add(new ReleasedBody { ragdoll = ragdoll, restTimer = 0f, releaseTime = Time.time });
         }
 
-        private void RemoveReleasedBody(RagdollClass ragdoll)
+        private void RemoveReleasedBody(EFT.Interactive.CorpseRagdoll ragdoll)
         {
             for (int i = releasedBodies.Count - 1; i >= 0; i--)
                 if (ReferenceEquals(releasedBodies[i].ragdoll, ragdoll))
@@ -615,7 +615,7 @@ namespace TarkovVR.Source.Player.Interactions
             for (int i = releasedBodies.Count - 1; i >= 0; i--)
             {
                 ReleasedBody body = releasedBodies[i];
-                RigidbodySpawner[] bones = body.ragdoll != null ? body.ragdoll.RigidbodySpawner_0 : null;
+                RigidbodySpawner[] bones = body.ragdoll != null ? body.ragdoll._rigidbodySpawners : null;
                 if (bones == null)
                 {
                     releasedBodies.RemoveAt(i);
@@ -662,23 +662,23 @@ namespace TarkovVR.Source.Player.Interactions
         }
 
         // Freeze a settled body kinematic in place (the efficient "done" state), mirroring EFT's own
-        // RagdollClass.method_1 (unsupport + Discrete + kinematic). Restores the tame depenetration
-        // velocity too so a later shot doesn't pop, and restores Func_0 to a terminating predicate so
+        // EFT.Interactive.CorpseRagdoll.method_1 (unsupport + Discrete + kinematic). Restores the tame depenetration
+        // velocity too so a later shot doesn't pop, and restores _checkCorpseIsStill to a terminating predicate so
         // the settle coroutine we kept alive (NeverFreeze) exits cleanly instead of spinning forever.
-        private void FreezeReleasedBody(RagdollClass ragdoll, RigidbodySpawner[] bones)
+        private void FreezeReleasedBody(EFT.Interactive.CorpseRagdoll ragdoll, RigidbodySpawner[] bones)
         {
             for (int b = 0; b < bones.Length; b++)
             {
                 Rigidbody rb = bones[b] != null ? bones[b].Rigidbody : null;
                 if (rb == null)
                     continue;
-                EFTPhysicsClass.GClass745.UnsupportRigidbody(rb);
+                PhysicsExtensions.UpdateController.UnsupportRigidbody(rb);
                 rb.maxDepenetrationVelocity = bodyDragRestDepenetrationVelocity;
                 rb.collisionDetectionMode = CollisionDetectionMode.Discrete;
                 rb.isKinematic = true;
             }
             if (ragdoll != null)
-                ragdoll.Func_0 = RagdollAlwaysFreeze;
+                ragdoll._checkCorpseIsStill = RagdollAlwaysFreeze;
         }
 
         // Force every bone of the dragged ragdoll back into active physics (dynamic + gravity +
@@ -687,7 +687,7 @@ namespace TarkovVR.Source.Player.Interactions
         // a List_0 entry), and being unsupported doesn't stop a dynamic body from falling.
         private void ReactivateRagdollBones()
         {
-            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll.RigidbodySpawner_0 : null;
+            RigidbodySpawner[] bones = grabbedRagdoll != null ? grabbedRagdoll._rigidbodySpawners : null;
             if (bones == null)
                 return;
             for (int i = 0; i < bones.Length; i++)
@@ -762,7 +762,7 @@ namespace TarkovVR.Source.Player.Interactions
         {
             if (corpse == null)
                 return;
-            GetActionsClass.Class1748 corpseInteractionClass = new GetActionsClass.Class1748();
+            EFT.InteractionContextHelper.CG_GetAvailableInteractionState1 corpseInteractionClass = new EFT.InteractionContextHelper.CG_GetAvailableInteractionState1();
             corpseInteractionClass.compoundItem = (InventoryEquipment)corpse.Item;
             corpseInteractionClass.rootItem = (InventoryEquipment)corpse.Item;
             corpseInteractionClass.lootItemOwner = corpse.ItemOwner;
@@ -786,7 +786,7 @@ namespace TarkovVR.Source.Player.Interactions
         // body back into the caller and reintroducing the inline reference. Same isolation pattern as
         // VRArmSync.Tick(); see memory note fika-softdep-no-typed-fields.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static MonoBehaviour FikaFindRevive(Collider col, out RagdollClass ragdoll)
+        private static MonoBehaviour FikaFindRevive(Collider col, out EFT.Interactive.CorpseRagdoll ragdoll)
             => FikaVrSync.FindReviveInteractable(col, out ragdoll);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -802,7 +802,7 @@ namespace TarkovVR.Source.Player.Interactions
             => FikaVrSync.SendDraggedBody(corpseNetId, corpse);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void FikaSendDownedDrag(int downedNetId, RagdollClass ragdoll)
+        private static void FikaSendDownedDrag(int downedNetId, EFT.Interactive.CorpseRagdoll ragdoll)
             => FikaVrSync.SendDownedDrag(downedNetId, ragdoll);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -810,7 +810,7 @@ namespace TarkovVR.Source.Player.Interactions
             => FikaVrSync.SendDraggedBodyReleased(corpseNetId);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void FikaSendDownedDragReleased(int downedNetId, RagdollClass ragdoll)
+        private static void FikaSendDownedDragReleased(int downedNetId, EFT.Interactive.CorpseRagdoll ragdoll)
             => FikaVrSync.SendDownedDragReleased(downedNetId, ragdoll);
     }
 }

@@ -1,4 +1,4 @@
-﻿using EFT;
+using EFT;
 using UnityEngine;
 using Valve.VR;
 

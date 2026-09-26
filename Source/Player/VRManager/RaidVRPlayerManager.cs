@@ -1,4 +1,4 @@
-﻿using EFT;
+using EFT;
 using EFT.Hideout;
 using EFT.Interactive;
 using EFT.UI;

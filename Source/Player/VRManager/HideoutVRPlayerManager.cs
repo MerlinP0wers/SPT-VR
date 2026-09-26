@@ -1,4 +1,4 @@
-﻿using TarkovVR.Patches.Core.Player;
+using TarkovVR.Patches.Core.Player;
 using TarkovVR.Patches.Core.VR;
 using TarkovVR.Patches.UI;
 using TarkovVR.Source.Settings;

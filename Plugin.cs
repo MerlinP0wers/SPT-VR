@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using System;
@@ -18,7 +18,7 @@ using TarkovVR.Source.Settings;
 
 namespace TarkovVR
 {
-    [BepInPlugin("com.matsix.sptvr", "matsix-sptvr", "1.3.0")]
+    [BepInPlugin("com.matsix.sptvr", "matsix-sptvr", "1.3.1")]
     // Soft: the FikaSync module only loads its plugin when FIKA is present, so we must NOT hard-depend
     // on it (that would break solo VR). We still ship its DLL alongside ours and load after it here.
     [BepInDependency("com.matsix.sptvr.fikasync", BepInDependency.DependencyFlags.SoftDependency)]
@@ -34,7 +34,7 @@ namespace TarkovVR
             MyLog = Logger;
 
             if (!InitializeVR())
-            {             
+            {
                 Logger.LogError("VR initialization failed. Skipping the rest of the plugin setup.");
                 return;
             }
@@ -44,14 +44,14 @@ namespace TarkovVR
 
             ApplyPatches("TarkovVR.Patches");
             InitializeConditionalPatches();
-            
+
         }
 
         private bool InitializeVR()
         {
             try
             {
-                
+
                 SteamVR_Actions.PreInitialize();
                 SteamVR_Settings.instance.pauseGameWhenDashboardVisible = false;
 
@@ -321,7 +321,7 @@ namespace TarkovVR
             {
                 MyLog.LogWarning("FIKA Core dll not found, support patches will not be applied.");
             }
-            
+
             modDllPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "BepInEx\\plugins\\DynamicMaps\\DynamicMaps.dll");
 
             if (File.Exists(modDllPath))
@@ -396,7 +396,7 @@ namespace TarkovVR
             if (!vrInitializedSuccessfully)
                 return; // Skip patching if VR failed to initialize
 
-            var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
+            var harmony = new Harmony("com.matsix.sptvr");
             var assembly = Assembly.GetExecutingAssembly();
             VRGlobals.harmonyInstance = harmony;
             foreach (var type in assembly.GetTypes())
@@ -406,7 +406,7 @@ namespace TarkovVR
                     harmony.CreateClassProcessor(type).Patch();
                 }
             }
-            
+
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -77,7 +77,7 @@ namespace TarkovVR.Patches.Upscalers
         }
 
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(GraphicsSettingsClass), "smethod_1")]
+        [HarmonyPatch(typeof(EFT.Settings.Graphics.GraphicsSettingsGroup), "GetValidatedDLSSMode")]
         private static bool DisableResolutionCheckForDLSS(ref EDLSSMode mode, EftResolution resolution, ref EDLSSMode __result)
         {
             if (!DLSSWrapper.IsDLSSSupported())

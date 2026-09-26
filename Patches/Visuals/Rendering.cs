@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +48,7 @@ namespace TarkovVR.Patches.Visuals
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(SSAA), "GetOutputHeight")]
-        private static bool SSAAVROutputHeight(SSAAImpl __instance, ref int __result)
+        private static bool SSAAVROutputHeight(ref int __result)
         {
             __result = XRSettings.eyeTextureHeight;
             return false;
@@ -56,7 +56,7 @@ namespace TarkovVR.Patches.Visuals
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(SSAA), "GetOutputWidth")]
-        private static bool SSAAVROutputWidth(SSAAImpl __instance, ref int __result)
+        private static bool SSAAVROutputWidth(ref int __result)
         {
             __result = XRSettings.eyeTextureWidth;
             return false;
@@ -516,7 +516,7 @@ namespace TarkovVR.Patches.Visuals
                 }
             }
 
-            EAntialiasingMode currentAA = Singleton<SharedGameSettingsClass>.Instance.Graphics.Settings.AntiAliasing;
+            EAntialiasingMode currentAA = Singleton<EFT.Settings.SettingsManager>.Instance.Graphics.Settings.AntiAliasing;
 
             if (currentAA == EAntialiasingMode.FXAA && __instance.CurrentState != SSState.UPSCALE)
                 ApplyFXAA(source, destination);

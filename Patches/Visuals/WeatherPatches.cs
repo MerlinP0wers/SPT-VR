@@ -1,4 +1,4 @@
-﻿using Comfort.Common;
+using Comfort.Common;
 using EFT;
 using EFT.EnvironmentEffect;
 using EFT.Rendering.Clouds;
@@ -11,7 +11,6 @@ using TarkovVR.Source.Settings;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR;
-using static GClass3809;
 using static SSAAImpl;
 using static UnityEngine.ParticleSystem.PlaybackState;
 
@@ -36,8 +35,8 @@ namespace TarkovVR.Patches.Visuals
 
         //Tarkov Clouds dont render correctly in VR so disable them
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(Class1821), "RenderClouds")]
-        private static bool DisableClouds(Class1821 __instance)
+        [HarmonyPatch(typeof(CloudLayerRenderer), "RenderClouds")]
+        private static bool DisableClouds(CloudLayerRenderer __instance)
         {
             return false;
         }
@@ -57,7 +56,7 @@ namespace TarkovVR.Patches.Visuals
         //Tarkov fog doesn't render correctly in VR so disable it
         [HarmonyPostfix]
         [HarmonyPatch(typeof(MBOIT_Scattering), "Start")]
-        private static void DisableMBOIT(CloudController __instance)
+        private static void DisableMBOIT()
         {
             //__instance.enabled = false;
         }
@@ -71,7 +70,7 @@ namespace TarkovVR.Patches.Visuals
         }
 
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(PrismEffects), "method_5")]
+        [HarmonyPatch(typeof(PrismEffects), "SetFogShaderValues")]
         private static bool FixFogForVR(PrismEffects __instance, Material fogMaterial)
         {
             Camera cam = __instance.GetPrismCamera();
@@ -95,8 +94,8 @@ namespace TarkovVR.Patches.Visuals
         }
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(WeatherController), "method_9")]
-        private static void DynamicFog(WeatherController __instance, float fog, GStruct275 interpolatedParams)
+        [HarmonyPatch(typeof(WeatherController), "ControlScattering")]
+        private static void DynamicFog(WeatherController __instance)
         {
             // Initialize cameras only when needed
             if (fpsCam == null || opticCam == null)
